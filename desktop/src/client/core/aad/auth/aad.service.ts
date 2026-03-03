@@ -180,6 +180,12 @@ export class AADService {
         const defer = this._newAccessTokenSubject[subjectKey];
         delete this._newAccessTokenSubject[subjectKey];
         try {
+            log.debug("<_redeemNewAccessToken> Stack: " + Error().stack);
+            log.debug("<_redeemNewAccessToken> tenantId: " + tenantId);
+            log.debug("<_redeemNewAccessToken> resourceURI: " + this.properties.azureEnvironment[resource as string]);
+            log.debug("<_redeemNewAccessToken> forceRefresh: " + forceRefresh);
+            log.debug("<_redeemNewAccessToken> selectAuthMode: " + selectAuthMode);
+
             const result: AuthorizeResult =
                 await this.userAuthorization.authorizeResource({
                     tenantId,
@@ -207,6 +213,7 @@ export class AADService {
             } else {
                 log.error(`Error redeeming auth code for a token for resource ` +
                     `${resource}: ${error.message}`);
+                log.error("<_redeemNewAccessToken>: Stack: " + error.stack);
                 defer.reject(error);
             }
         }

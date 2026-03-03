@@ -3,6 +3,7 @@ import {
     AuthenticationResult,
     InteractiveRequest,
     PublicClientApplication,
+    LogLevel
 } from "@azure/msal-node";
 import { log } from "@batch-flask/utils";
 import { BatchExplorerApplication } from "..";
@@ -71,6 +72,11 @@ export default class AuthProvider {
             tenantId = defaultTenant,
             forceRefresh = false,
         } = options;
+
+        log.debug("<getToken> Stack: " + Error().stack);
+        log.debug("<getToken> tenantId: " + tenantId);
+        log.debug("<getToken> resourceURI: " + resourceURI);
+        log.debug("<getToken> forceRefresh: " + forceRefresh);
 
         if (this._logoutPromise) {
             await this._logoutPromise;
@@ -256,7 +262,14 @@ export default class AuthProvider {
 
         return new PublicClientApplication({
             system: {
-                proxyUrl
+                proxyUrl: proxyUrl,
+                loggerOptions: {
+                    loggerCallback: (level: LogLevel, message: string, containsPii: boolean): void => {
+                        log.info(message);
+                    },
+                    piiLoggingEnabled: true,
+                    logLevel: LogLevel.Trace,
+                }
             },
             auth: {
                 clientId: this.config.clientId,

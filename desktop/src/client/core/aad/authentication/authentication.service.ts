@@ -1,4 +1,4 @@
-import { SanitizedError, SecureUtils } from "@batch-flask/utils";
+import { SanitizedError, SecureUtils, log } from "@batch-flask/utils";
 import { BatchExplorerApplication } from "client/core/batch-explorer-application";
 import { Deferred } from "common";
 import { BehaviorSubject, Observable } from "rxjs";
@@ -181,6 +181,11 @@ export class AuthenticationService implements AuthObserver {
         }
         const authItem = this._authQueue.shift();
         const { tenantId, resourceURI, forceRefresh } = authItem;
+
+        log.debug("<_authorizeNext> Stack: " + Error().stack);
+        log.debug("<_authorizeNext> tenantId: " + tenantId);
+        log.debug("<_authorizeNext> resourceURI: " + resourceURI);
+        log.debug("<_authorizeNext> forceRefresh: " + forceRefresh);
 
         try {
             const authResult: AuthorizationResult =

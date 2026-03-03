@@ -67,6 +67,11 @@ export class AuthLoopbackClient implements ILoopbackClient {
                 resolve(authCodeResponse);
             });
             this.server.listen(this.port);
+
+            const addressInfo = this.server.address();
+            if (addressInfo != null && typeof addressInfo !== "string") {
+                log.debug(`<listenForAuthCode> Initialized auth code listener on server "${addressInfo.address}"`);
+            }
             log.debug(`Initialized auth code listener on port ${this.port}`);
         });
 
