@@ -4,6 +4,8 @@ import {
     InteractiveRequest,
     PublicClientApplication,
 } from "@azure/msal-node";
+import { NetworkRequestOptions, NetworkResponse } from "@azure/msal-common/node";
+import { ProxyAgent, fetch, Headers, RequestInit } from "undici";
 import { log } from "@batch-flask/utils";
 import { BatchExplorerApplication } from "..";
 import { SecureDataStore } from "../secure-data-store";
@@ -254,9 +256,91 @@ export default class AuthProvider {
         const authority =
             `${this.app.properties.azureEnvironment.aadUrl}${tenantId}/`;
 
+        // Modified based on the networkRequestViaProxy in the desktop\node_modules\@azure\msal-node\src\network\HttpClient.ts
+        // Reference:
+        //   - https://github.com/AzureAD/microsoft-authentication-library-for-js/issues/8024
+        const dispatcher = new ProxyAgent(proxyUrl);
         return new PublicClientApplication({
             system: {
-                proxyUrl
+                networkClient: {
+                    async sendGetRequestAsync<T>(url: string, options?: NetworkRequestOptions): Promise<NetworkResponse<T>> {
+                        console.log("### sendGetRequestAsync in a custom network client");
+                        console.log("### url: ", url);
+                        console.log("### options: ", options);
+
+                        const destinationUrl = new URL(url);
+                        const outgoingHeaders = new Headers();
+                        outgoingHeaders.append("Host", destinationUrl.host);
+                        outgoingHeaders.append("Connection", "close");
+
+                        const requestInit: RequestInit = {
+                            method: "GET",
+                            headers: outgoingHeaders,
+                            dispatcher: dispatcher
+                        };
+
+                        console.log("### destinationUrl: ", destinationUrl);
+                        console.log("### requestInit: ", requestInit);
+
+                        const response = await fetch(destinationUrl, requestInit);
+
+                        console.log("### response: ", response);
+
+                        const headers = Object.fromEntries(response.headers);
+                        const parsedHeaders = headers as Record<string, string>;
+
+                        // NetworkResponse<T>
+                        const networkResponse = {
+                            status: response.status,
+                            body: (await response.json()) as T,
+                            headers: parsedHeaders
+                        };
+
+                        console.log('### networkResponse: ', networkResponse);
+
+                        return networkResponse;
+                    },
+                    async sendPostRequestAsync<T>(url: string, options?: NetworkRequestOptions): Promise<NetworkResponse<T>> {
+                        console.log("### sendPostRequestAsync in a custom network client");
+                        console.log("### url: ", url);
+                        console.log("### options: ", options);
+
+                        const destinationUrl = new URL(url);
+                        const outgoingBody = options?.body || "";
+                        const outgoingHeaders = new Headers();
+                        outgoingHeaders.append("Host", destinationUrl.host);
+                        outgoingHeaders.append("Connection", "close");
+                        outgoingHeaders.append("Content-Type", "application/x-www-form-urlencoded");
+                        outgoingHeaders.append("Content-Length", outgoingBody.length.toString());
+                        const requestInit: RequestInit = {
+                            method: "POST",
+                            headers: outgoingHeaders,
+                            body: outgoingBody,
+                            dispatcher: dispatcher
+                        };
+
+                        console.log("### destinationUrl: ", destinationUrl);
+                        console.log("### requestInit: ", requestInit);
+
+                        const response = await fetch(destinationUrl, requestInit);
+
+                        console.log("### response: ", response);
+
+                        const headers = Object.fromEntries(response.headers);
+                        const parsedHeaders = headers as Record<string, string>;
+
+                        // NetworkResponse<T>
+                        const networkResponse = {
+                            status: response.status,
+                            body: (await response.json()) as T,
+                            headers: parsedHeaders
+                        };
+
+                        console.log("### networkResponse: ", networkResponse);
+
+                        return networkResponse;
+                    }
+                }
             },
             auth: {
                 clientId: this.config.clientId,
